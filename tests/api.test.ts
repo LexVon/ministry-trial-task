@@ -168,6 +168,25 @@ describe("GET /api/moderator/requests", () => {
     expect((await res.json()).requests).toEqual([]);
     expect((await listRequests(makeRequest("/api/moderator/requests?status=done", { cookie }))).status).toBe(400);
   });
+
+  it("фильтр по категории, вместе со статусом, и 400 на неизвестную", async () => {
+    await createOne(); // категория tech
+    const cookie = validSessionCookie();
+    const get = (query: string) => listRequests(makeRequest(`/api/moderator/requests${query}`, { cookie }));
+    const requestsOf = async (query: string) => (await (await get(query)).json()).requests;
+
+    expect(await requestsOf("?category=tech")).toHaveLength(1);
+    expect(await requestsOf("?category=canteen")).toEqual([]);
+    expect(await requestsOf("?category=tech&status=new")).toHaveLength(1);
+    expect(await requestsOf("?category=tech&status=resolved")).toEqual([]);
+    expect(await requestsOf("?category=")).toHaveLength(1); // пустое значение — без фильтра
+    expect((await get("?category=xxx")).status).toBe(400);
+  });
+
+  it("фильтр по категории не обходит проверку сессии", async () => {
+    const res = await listRequests(makeRequest("/api/moderator/requests?category=tech"));
+    expect(res.status).toBe(401);
+  });
 });
 
 describe("PATCH /api/moderator/requests/[id]", () => {
