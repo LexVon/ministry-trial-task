@@ -171,6 +171,36 @@ describe("GET /api/moderator/requests", () => {
 });
 
 describe("PATCH /api/moderator/requests/[id]", () => {
+  const patchAs = (id: string | number, body: unknown, cookie?: string) =>
+    patchRequest(
+      makeRequest(`/api/moderator/requests/${id}`, { method: "PATCH", body, cookie }),
+      routeParams(id),
+    );
+
+  it("без cookie — 401 и данные не меняются", async () => {
+    const record = await createOne();
+    const res = await patchAs(record.id, { status: "in_progress", publicReply: "тест" });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: "unauthorized" });
+    expect(findByCode(db, record.code)).toMatchObject({ status: "new", publicReply: null });
+  });
+
+  it("с поддельной или просроченной сессией — 401 и данные не меняются", async () => {
+    const record = await createOne();
+    const body = { status: "in_progress", publicReply: "тест" };
+    const forged = `${SESSION_COOKIE}=${createSessionToken("wrong-secret-123456789", Date.now())}`;
+    expect((await patchAs(record.id, body, forged)).status).toBe(401);
+    const expired = `${SESSION_COOKIE}=${createSessionToken(TEST_SECRET, Date.now() - 9 * 60 * 60 * 1000)}`;
+    expect((await patchAs(record.id, body, expired)).status).toBe(401);
+    expect(findByCode(db, record.code)).toMatchObject({ status: "new", publicReply: null });
+  });
+
+  it("без сессии 401 приходит раньше проверок id и тела запроса", async () => {
+    await createOne();
+    expect((await patchAs("abc", { status: "in_progress" })).status).toBe(401);
+    expect((await patchAs(9999, { status: "in_progress" })).status).toBe(401);
+    expect((await patchAs(1, {})).status).toBe(401);
+  });
 
   it("с сессией — меняет статус и ответ", async () => {
     const record = await createOne();
