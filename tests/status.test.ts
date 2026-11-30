@@ -64,6 +64,20 @@ describe("причина отклонения", () => {
     expect(isValidRejectionReason(null)).toBe(false);
     expect(isValidRejectionReason(undefined)).toBe(false);
   });
+
+  it.each([
+    ["один пробел", " "],
+    ["несколько пробелов", "   "],
+    ["перевод строки", "\n"],
+    ["табуляция", "\t"],
+    ["смесь пробельных символов", " \n\t "],
+  ])("%s — не причина", (_name, value) => {
+    expect(isValidRejectionReason(value)).toBe(false);
+  });
+
+  it("пробелы по краям не мешают, если внутри есть текст", () => {
+    expect(isValidRejectionReason("  дубликат  ")).toBe(true);
+  });
 });
 
 describe("applyModeratorUpdate", () => {
@@ -94,6 +108,14 @@ describe("applyModeratorUpdate", () => {
     expect(
       applyModeratorUpdate(fields("new"), { status: "rejected", rejectionReason: "" }),
     ).toMatchObject({ ok: false, code: "reason_required" });
+  });
+
+  it("отклонение с причиной из одних пробелов — reason_required", () => {
+    for (const status of ["new", "in_progress"] as const) {
+      expect(
+        applyModeratorUpdate(fields(status), { status: "rejected", rejectionReason: "   " }),
+      ).toMatchObject({ ok: false, code: "reason_required" });
+    }
   });
 
   it('отклонение с причиной " ok "', () => {

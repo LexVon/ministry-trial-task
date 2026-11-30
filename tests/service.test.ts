@@ -147,4 +147,17 @@ describe("изменение модератором", () => {
     });
     expect(findByCode(deps.db, code)!.status).toBe("new");
   });
+
+  it("причина из одних пробелов не принимается и не меняет обращение", () => {
+    const deps = createTestDeps();
+    const code = submit(deps, "x");
+    const id = findByCode(deps.db, code)!.id;
+    for (const rejectionReason of [" ", "   ", "\n", " \t\n "]) {
+      expect(updateByModerator(deps, id, { status: "rejected", rejectionReason })).toMatchObject({
+        ok: false,
+        error: "reason_required",
+      });
+    }
+    expect(findByCode(deps.db, code)).toMatchObject({ status: "new", rejectionReason: null });
+  });
 });
