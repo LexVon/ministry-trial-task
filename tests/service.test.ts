@@ -90,6 +90,34 @@ describe("страница статуса", () => {
 });
 
 describe("список модератора", () => {
+  it("новые сверху: сортировка по времени создания по убыванию", () => {
+    const deps = createTestDeps();
+    submit(deps, "старое");
+    deps.clock.advance(MINUTE);
+    submit(deps, "среднее");
+    deps.clock.advance(MINUTE);
+    submit(deps, "новое");
+    expect(listForModerator(deps).map((r) => r.text)).toEqual(["новое", "среднее", "старое"]);
+  });
+
+  it("при одинаковом времени создания выше обращение с большим id", () => {
+    const deps = createTestDeps();
+    submit(deps, "первое", "77777777-7777-4777-8777-777777777777");
+    submit(deps, "второе", "88888888-8888-4888-8888-888888888888");
+    expect(listForModerator(deps).map((r) => r.text)).toEqual(["второе", "первое"]);
+  });
+
+  it("новые сверху и при фильтре по статусу", () => {
+    const deps = createTestDeps();
+    const ids = ["a", "b", "c"].map((text) => {
+      const id = findByCode(deps.db, submit(deps, text))!.id;
+      deps.clock.advance(MINUTE);
+      return id;
+    });
+    updateByModerator(deps, ids[0], { status: "in_progress" });
+    updateByModerator(deps, ids[2], { status: "in_progress" });
+    expect(listForModerator(deps, "in_progress").map((r) => r.text)).toEqual(["c", "a"]);
+  });
 
   it("фильтр по статусу", () => {
     const deps = createTestDeps();
