@@ -3,18 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api-client";
-import { STATUSES, STATUS_LABELS, type Status } from "@/lib/constants";
+import {
+  CATEGORIES,
+  CATEGORY_LABELS,
+  STATUSES,
+  STATUS_LABELS,
+  type Category,
+  type Status,
+} from "@/lib/constants";
 import type { ModeratorRequestView } from "@/lib/service";
 import RequestCard from "./RequestCard";
-import { Card, ErrorMessage, secondaryButtonClass } from "./ui";
+import { Card, ErrorMessage, inputClass, secondaryButtonClass } from "./ui";
 
 type Filter = Status | "all";
+type CategoryFilter = Category | "all";
 
 const FILTERS: Filter[] = ["all", ...STATUSES];
 
 export default function ModeratorDashboard() {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
+  const [category, setCategory] = useState<CategoryFilter>("all");
   const [reloadKey, setReloadKey] = useState(0);
   const [requests, setRequests] = useState<ModeratorRequestView[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,7 +31,11 @@ export default function ModeratorDashboard() {
 
   useEffect(() => {
     let cancelled = false;
-    const query = filter === "all" ? "" : `?status=${filter}`;
+    const params = new URLSearchParams();
+    if (filter !== "all") params.set("status", filter);
+    if (category !== "all") params.set("category", category);
+    const queryString = params.toString();
+    const query = queryString ? `?${queryString}` : "";
     apiFetch<{ requests: ModeratorRequestView[] }>(`/api/moderator/requests${query}`).then(
       (result) => {
         if (cancelled) return;
@@ -42,12 +55,18 @@ export default function ModeratorDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [filter, reloadKey, router]);
+  }, [filter, category, reloadKey, router]);
 
   function changeFilter(next: Filter) {
     if (next === filter) return;
     setLoading(true);
     setFilter(next);
+  }
+
+  function changeCategory(next: CategoryFilter) {
+    if (next === category) return;
+    setLoading(true);
+    setCategory(next);
   }
 
   function handleUpdated(updated: ModeratorRequestView) {
@@ -93,6 +112,25 @@ export default function ModeratorDashboard() {
             </button>
           ))}
         </div>
+      </div>
+
+      <div>
+        <label htmlFor="category-filter" className="text-sm font-medium text-slate-800">
+          Категория
+        </label>
+        <select
+          id="category-filter"
+          value={category}
+          onChange={(e) => changeCategory(e.target.value as CategoryFilter)}
+          className={`${inputClass} mt-1 sm:w-auto`}
+        >
+          <option value="all">Все категории</option>
+          {CATEGORIES.map((value) => (
+            <option key={value} value={value}>
+              {CATEGORY_LABELS[value]}
+            </option>
+          ))}
+        </select>
       </div>
 
       <ErrorMessage message={error} />

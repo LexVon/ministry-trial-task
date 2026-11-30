@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isValidCode } from "@/lib/code";
+import type { Category, Status } from "@/lib/constants";
 import { findByCode } from "@/lib/repository";
 import {
   getPublicStatus,
@@ -100,6 +101,33 @@ describe("список модератора", () => {
     expect(listForModerator(deps, "new").map((r) => r.text)).toEqual(["a"]);
     expect(listForModerator(deps, "in_progress").map((r) => r.text)).toEqual(["b"]);
     expect(listForModerator(deps, "resolved")).toEqual([]);
+  });
+
+  it("фильтр по категории: отдельно и вместе со статусом", () => {
+    const deps = createTestDeps();
+    for (const [category, text] of [
+      ["tech", "a"],
+      ["canteen", "b"],
+      ["tech", "c"],
+    ] as const) {
+      const result = submitRequest(deps, DEVICE, { category, text });
+      if (!result.ok) throw new Error(result.message);
+    }
+    const idA = listForModerator(deps).find((r) => r.text === "a")!.id;
+    updateByModerator(deps, idA, { status: "in_progress" });
+
+    const texts = (status?: Status, category?: Category) =>
+      listForModerator(deps, status, category)
+        .map((r) => r.text)
+        .sort();
+
+    expect(texts()).toEqual(["a", "b", "c"]);
+    expect(texts(undefined, "tech")).toEqual(["a", "c"]);
+    expect(texts(undefined, "canteen")).toEqual(["b"]);
+    expect(texts("in_progress", "tech")).toEqual(["a"]);
+    expect(texts("new", "tech")).toEqual(["c"]);
+    expect(texts("in_progress", "canteen")).toEqual([]);
+    expect(texts(undefined, "idea")).toEqual([]);
   });
 
   it("модератор видит текст и кабинет, но не device_id", () => {
